@@ -1,69 +1,302 @@
-import Image from "next/image";
+'use client';
+
+import { useEffect, useState } from 'react';
+
+type Questao = {
+  id: number;
+  disciplina: string;
+  enunciado: string;
+  gabarito: string;
+  justificativa: string;
+  respostaUser: string | null;
+  acertou: boolean | null;
+};
 
 export default function Home() {
+  const [questoes, setQuestoes] = useState<Questao[]>([]);
+  const [disciplina, setDisciplina] = useState('Língua Portuguesa');
+  const [textoBase, setTextoBase] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [filtro, setFiltro] = useState<'PENDENTES' | 'ERRADAS' | 'TODAS'>('PENDENTES');
+
+  const carregarQuestoes = async () => {
+    const res = await fetch('/api/questoes');
+    if (res.ok) {
+      const data = await res.json();
+      setQuestoes(data);
+    }
+  };
+
+  useEffect(() => {
+    carregarQuestoes();
+  }, []);
+
+  const gerarComGemini = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      const res = await fetch('/api/questoes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ disciplina, textoBase }),
+      });
+
+      if (res.ok) {
+        setTextoBase('');
+        setFiltro('PENDENTES');
+        await carregarQuestoes();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert('Erro ao gerar: ' + (err.error || res.status));
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const responder = async (id: number, respostaUser: 'C' | 'E' | 'B') => {
+    const res = await fetch('/api/responder', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, respostaUser }),
+    });
+
+    if (res.ok) {
+      const atualizada = await res.json();
+      setQuestoes((prev) => prev.map((q) => (q.id === id ? atualizada : q)));
+    } else {
+      const err = await res.json().catch(() => ({}));
+      alert('Erro ao salvar resposta: ' + (err.error || res.status));
+    }
+  };
+
+  const certas = questoes.filter((q) => q.acertou === true).length;
+  const erradas = questoes.filter((q) => q.acertou === false).length;
+  const brancos = questoes.filter((q) => q.respostaUser === 'B').length;
+  const notaLiquida = certas - erradas;
+
+  const questoesFiltradas = questoes.filter((q) => {
+    if (filtro === 'PENDENTES') return q.respostaUser === null;
+    if (filtro === 'ERRADAS') return q.acertou === false;
+    return true;
+  });
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <main className="min-h-screen bg-slate-950 text-slate-100 p-6 md:p-10">
+      <div className="max-w-4xl mx-auto space-y-8">
+        <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-6">
+          <div>
+            <h1 className="text-2xl font-bold text-amber-400">PRF Tático — Painel Cebraspe</h1>
+            <p className="text-sm text-slate-400">Simulados com IA + Cálculo de Nota Líquida</p>
+          </div>
+
+          <div className="grid grid-cols-4 gap-3 text-center">
+            <div className="bg-slate-900 border border-slate-800 px-3 py-2 rounded-lg">
+              <span className="block text-xs text-slate-400">Certas</span>
+              <span className="text-lg font-bold text-emerald-400">{certas}</span>
+            </div>
+            <div className="bg-slate-900 border border-slate-800 px-3 py-2 rounded-lg">
+              <span className="block text-xs text-slate-400">Erradas</span>
+              <span className="text-lg font-bold text-rose-400">{erradas}</span>
+            </div>
+            <div className="bg-slate-900 border border-slate-800 px-3 py-2 rounded-lg">
+              <span className="block text-xs text-slate-400">Branco</span>
+              <span className="text-lg font-bold text-slate-300">{brancos}</span>
+            </div>
+            <div className="bg-amber-500/10 border border-amber-500/40 px-3 py-2 rounded-lg">
+              <span className="block text-xs text-amber-300">Líquida</span>
+              <span className="text-lg font-bold text-amber-400">{notaLiquida}</span>
+            </div>
+          </div>
+        </header>
+
+        <section className="bg-slate-900 border border-slate-800 p-6 rounded-xl space-y-4">
+          <h2 className="text-lg font-semibold">Gerar Bateria de Questões (Gemini)</h2>
+          <form onSubmit={gerarComGemini} className="space-y-4">
+            <div>
+              <label className="block text-xs text-slate-400 mb-1">
+                Disciplina / Tópico Principal
+              </label>
+              <select
+                value={disciplina}
+                onChange={(e) => setDisciplina(e.target.value)}
+                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm"
+              >
+                <optgroup label="Bloco I — Conhecimentos Gerais">
+                  <option>Língua Portuguesa</option>
+                  <option>Raciocínio Lógico-Matemático</option>
+                  <option>Informática</option>
+                  <option>Física</option>
+                  <option>Ética no Serviço Público</option>
+                  <option>Geopolítica</option>
+                  <option>Língua Estrangeira (Inglês ou Espanhol)</option>
+                </optgroup>
+                <optgroup label="Bloco II — Trânsito">
+                  <option>Legislação de Trânsito (CTB e Resoluções)</option>
+                </optgroup>
+                <optgroup label="Bloco III — Direito">
+                  <option>Direito Administrativo</option>
+                  <option>Direito Constitucional</option>
+                  <option>Direito Penal</option>
+                  <option>Direito Processual Penal</option>
+                  <option>Legislação Especial</option>
+                  <option>Direitos Humanos</option>
+                </optgroup>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs text-slate-400 mb-1">
+                Ideia ou foco específico (opcional)
+              </label>
+              <textarea
+                rows={3}
+                value={textoBase}
+                onChange={(e) => setTextoBase(e.target.value)}
+                placeholder="Deixe em branco para a IA gerar livremente sobre a disciplina escolhida, ou digite um subtópico/artigo (ex: Crase, Atos Administrativos, Colisões)..."
+                className="w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-sm focus:outline-none focus:border-amber-400"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-semibold px-5 py-2.5 rounded-lg text-sm transition"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+              {loading ? 'Gerando 5 questões Cebraspe...' : 'Gerar 5 Questões com IA'}
+            </button>
+          </form>
+        </section>
+
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">
+              Caderno de Questões ({questoesFiltradas.length})
+            </h2>
+
+            <div className="flex gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setFiltro('PENDENTES')}
+                className={
+                  filtro === 'PENDENTES'
+                    ? 'px-3 py-1.5 rounded-lg border transition bg-amber-500 text-slate-950 font-bold border-amber-500'
+                    : 'px-3 py-1.5 rounded-lg border transition bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500'
+                }
+              >
+                Não Respondidas ({questoes.filter((q) => q.respostaUser === null).length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFiltro('ERRADAS')}
+                className={
+                  filtro === 'ERRADAS'
+                    ? 'px-3 py-1.5 rounded-lg border transition bg-rose-600 text-white font-bold border-rose-500'
+                    : 'px-3 py-1.5 rounded-lg border transition bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500'
+                }
+              >
+                Erros ({erradas})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFiltro('TODAS')}
+                className={
+                  filtro === 'TODAS'
+                    ? 'px-3 py-1.5 rounded-lg border transition bg-slate-700 text-white font-bold border-slate-600'
+                    : 'px-3 py-1.5 rounded-lg border transition bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500'
+                }
+              >
+                Todas ({questoes.length})
+              </button>
+            </div>
+          </div>
+
+          {questoesFiltradas.length === 0 && (
+            <p className="text-sm text-slate-500">
+              {filtro === 'PENDENTES'
+                ? 'Nenhuma questão pendente. Selecione uma disciplina acima e clique em Gerar 5 Questões com IA.'
+                : 'Nenhuma questão encontrada neste filtro.'}
+            </p>
+          )}
+
+          {questoesFiltradas.map((q) => (
+            <div
+              key={q.id}
+              className="bg-slate-900 border border-slate-800 p-5 rounded-xl space-y-4"
             >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+              <div className="flex items-center justify-between text-xs text-slate-400">
+                <span className="bg-slate-800 px-2.5 py-1 rounded text-amber-300">
+                  {q.disciplina}
+                </span>
+                <span>Questão #{q.id}</span>
+              </div>
+
+              <p className="text-sm md:text-base leading-relaxed text-slate-100">{q.enunciado}</p>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => responder(q.id, 'C')}
+                  disabled={q.respostaUser !== null}
+                  className={
+                    q.respostaUser === 'C'
+                      ? 'px-4 py-1.5 rounded-lg text-sm font-medium border transition bg-blue-600 border-blue-500 text-white'
+                      : 'px-4 py-1.5 rounded-lg text-sm font-medium border transition bg-slate-950 border-slate-700 hover:border-slate-500'
+                  }
+                >
+                  Certo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => responder(q.id, 'E')}
+                  disabled={q.respostaUser !== null}
+                  className={
+                    q.respostaUser === 'E'
+                      ? 'px-4 py-1.5 rounded-lg text-sm font-medium border transition bg-blue-600 border-blue-500 text-white'
+                      : 'px-4 py-1.5 rounded-lg text-sm font-medium border transition bg-slate-950 border-slate-700 hover:border-slate-500'
+                  }
+                >
+                  Errado
+                </button>
+                <button
+                  type="button"
+                  onClick={() => responder(q.id, 'B')}
+                  disabled={q.respostaUser !== null}
+                  className={
+                    q.respostaUser === 'B'
+                      ? 'px-4 py-1.5 rounded-lg text-sm font-medium border transition bg-slate-700 border-slate-500 text-white'
+                      : 'px-4 py-1.5 rounded-lg text-sm font-medium border transition bg-slate-950 border-slate-700 hover:border-slate-500 text-slate-400'
+                  }
+                >
+                  Deixar em Branco
+                </button>
+              </div>
+
+              {q.respostaUser !== null && (
+                <div
+                  className={
+                    q.respostaUser === 'B'
+                      ? 'p-4 rounded-lg text-sm border bg-slate-800/60 border-slate-700 text-slate-300'
+                      : q.acertou
+                        ? 'p-4 rounded-lg text-sm border bg-emerald-950/50 border-emerald-700/60 text-emerald-200'
+                        : 'p-4 rounded-lg text-sm border bg-rose-950/50 border-rose-700/60 text-rose-200'
+                  }
+                >
+                  <p>
+                    {q.respostaUser === 'B'
+                      ? 'Em Branco — Gabarito Oficial: ' + (q.gabarito === 'C' ? 'CERTO' : 'ERRADO')
+                      : q.acertou
+                        ? 'Você Acertou! (+1 ponto líquido)'
+                        : 'Você Errou! (-1 ponto líquido) — Gabarito: ' +
+                          (q.gabarito === 'C' ? 'CERTO' : 'ERRADO')}
+                  </p>
+                  <p>{q.justificativa}</p>
+                </div>
+              )}
+            </div>
+          ))}
+        </section>
+      </div>
+    </main>
   );
 }
