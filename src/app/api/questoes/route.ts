@@ -53,15 +53,37 @@ export async function POST(request: Request) {
       '- Equilibre entre itens Certos ("C") e Errados ("E").\n' +
       '- Na justificativa, explique claramente o porquê do gabarito (citando o artigo de lei, regra gramatical ou fórmula correspondente).';
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.5-flash-lite',
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: questoesSchema,
-        temperature: 0.5,
-      },
-    });
+        const modelos = [
+      'gemini-3.5-flash-lite',
+      'gemini-2.5-flash-lite',
+      'gemini-2.0-flash',
+    ];
+
+    let response = null;
+    let ultimoErro: unknown = null;
+
+    for (const modelo of modelos) {
+      try {
+        response = await ai.models.generateContent({
+          model: modelo,
+          contents: prompt,
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: questoesSchema,
+            temperature: 0.5,
+          },
+        });
+        if (response?.text) break;
+      } catch (err) {
+        ultimoErro = err;
+        console.warn(`Modelo ${modelo} indisponível, tentando próximo...`);
+      }
+    }
+
+    if (!response?.text) {
+      throw ultimoErro || new Error('Todos os modelos estão temporariamente ocupados.');
+    }
+
 
     const geradas = JSON.parse(response.text || '[]');
 
