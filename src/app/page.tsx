@@ -75,6 +75,38 @@ export default function Home() {
   const brancos = questoes.filter((q) => q.respostaUser === 'B').length;
   const notaLiquida = certas - erradas;
 
+    // Agrupamento de desempenho por matéria
+  const mapaDisciplinas: Record<
+    string,
+    { certas: number; erradas: number; brancos: number; totalRespondidas: number }
+  > = {};
+
+  questoes.forEach((q) => {
+    if (q.respostaUser === null) return;
+    if (!mapaDisciplinas[q.disciplina]) {
+      mapaDisciplinas[q.disciplina] = {
+        certas: 0,
+        erradas: 0,
+        brancos: 0,
+        totalRespondidas: 0,
+      };
+    }
+    mapaDisciplinas[q.disciplina].totalRespondidas += 1;
+    if (q.acertou === true) mapaDisciplinas[q.disciplina].certas += 1;
+    else if (q.acertou === false) mapaDisciplinas[q.disciplina].erradas += 1;
+    else if (q.respostaUser === 'B') mapaDisciplinas[q.disciplina].brancos += 1;
+  });
+
+  const desempenhoPorMateria = Object.entries(mapaDisciplinas)
+    .map(([nome, dados]) => {
+      const julgadas = dados.certas + dados.erradas;
+      const taxaAcerto = julgadas > 0 ? Math.round((dados.certas / julgadas) * 100) : 0;
+      const liquidaMateria = dados.certas - dados.erradas;
+      return { nome, ...dados, taxaAcerto, liquidaMateria };
+    })
+    .sort((a, b) => a.taxaAcerto - b.taxaAcerto); // Piores taxas no topo para priorizar estudo
+
+
   const questoesFiltradas = questoes.filter((q) => {
     if (filtro === 'PENDENTES') return q.respostaUser === null;
     if (filtro === 'ERRADAS') return q.acertou === false;
@@ -109,6 +141,58 @@ export default function Home() {
             </div>
           </div>
         </header>
+
+                {/* Gráfico de Desempenho por Matéria */}
+        {desempenhoPorMateria.length > 0 && (
+          <section className="bg-slate-900 border border-slate-800 p-6 rounded-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold">Desempenho por Matéria</h2>
+              <span className="text-xs text-slate-400">Meta PRF: &ge; 75%</span>
+            </div>
+
+            <div className="space-y-4">
+              {desempenhoPorMateria.map((m) => {
+                const corBarra =
+                  m.taxaAcerto >= 75
+                    ? 'bg-emerald-500'
+                    : m.taxaAcerto >= 50
+                    ? 'bg-amber-400'
+                    : 'bg-rose-500';
+
+                const corTexto =
+                  m.taxaAcerto >= 75
+                    ? 'text-emerald-400'
+                    : m.taxaAcerto >= 50
+                    ? 'text-amber-400'
+                    : 'text-rose-400';
+
+                return (
+                  <div key={m.nome} className="space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs md:text-sm">
+                      <span className="font-medium text-slate-200">{m.nome}</span>
+                      <div className="flex items-center gap-3 text-xs">
+                        <span className="text-slate-400">
+                          {m.certas}C / {m.erradas}E / {m.brancos}B
+                        </span>
+                        <span className="font-semibold text-slate-300">
+                          Líq: {m.liquidaMateria > 0 ? '+' + m.liquidaMateria : m.liquidaMateria}
+                        </span>
+                        <span className={'font-bold ' + corTexto}>{m.taxaAcerto}%</span>
+                      </div>
+                    </div>
+
+                    <div className="w-full bg-slate-950 h-2.5 rounded-full overflow-hidden border border-slate-800">
+                      <div
+                        className={'h-full transition-all duration-500 ' + corBarra}
+                        style={{ width: m.taxaAcerto + '%' }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         <section className="bg-slate-900 border border-slate-800 p-6 rounded-xl space-y-4">
           <h2 className="text-lg font-semibold">Gerar Bateria de Questões (Gemini)</h2>
