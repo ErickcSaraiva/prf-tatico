@@ -91,6 +91,7 @@ export default function Home() {
     }
   };
 
+
   const certas = questoes.filter((q) => q.acertou === true).length;
   const erradas = questoes.filter((q) => q.acertou === false).length;
   const brancos = questoes.filter((q) => q.respostaUser === 'B').length;
@@ -162,26 +163,7 @@ export default function Home() {
             </div>
           </div>
         </header>
-                  <div className="space-y-2">
-            <div className="grid grid-cols-4 gap-3 text-center">
-              <div className="bg-slate-900 border border-slate-800 px-3 py-2 rounded-lg">
-                <span className="block text-xs text-slate-400">Certas</span>
-                <span className="text-lg font-bold text-emerald-400">{certas}</span>
-              </div>
-              <div className="bg-slate-900 border border-slate-800 px-3 py-2 rounded-lg">
-                <span className="block text-xs text-slate-400">Erradas</span>
-                <span className="text-lg font-bold text-rose-400">{erradas}</span>
-              </div>
-              <div className="bg-slate-900 border border-slate-800 px-3 py-2 rounded-lg">
-                <span className="block text-xs text-slate-400">Branco</span>
-                <span className="text-lg font-bold text-slate-300">{brancos}</span>
-              </div>
-              <div className="bg-amber-500/10 border border-amber-500/40 px-3 py-2 rounded-lg">
-                <span className="block text-xs text-amber-300">Líquida</span>
-                <span className="text-lg font-bold text-amber-400">{notaLiquida}</span>
-              </div>
-            </div>
-
+          <div className="space-y-2">    
             {questoes.length > 0 && (
               <div className="flex justify-end gap-2">
                 <button
