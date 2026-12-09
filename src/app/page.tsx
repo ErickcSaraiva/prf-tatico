@@ -69,6 +69,27 @@ export default function Home() {
       alert('Erro ao salvar resposta: ' + (err.error || res.status));
     }
   };
+    const zerarPainel = async (modo: 'ZERAR_RESPOSTAS' | 'APAGAR_TUDO') => {
+    const mensagem =
+      modo === 'APAGAR_TUDO'
+        ? 'Tem certeza? Isso vai apagar TODAS as questões e o histórico do banco.'
+        : 'Zerar o placar e refazer todas as questões desde o início?';
+
+    if (!window.confirm(mensagem)) return;
+
+    const res = await fetch('/api/zerar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ modo }),
+    });
+
+    if (res.ok) {
+      setFiltro('PENDENTES');
+      await carregarQuestoes();
+    } else {
+      alert('Erro ao zerar o painel.');
+    }
+  };
 
   const certas = questoes.filter((q) => q.acertou === true).length;
   const erradas = questoes.filter((q) => q.acertou === false).length;
@@ -141,6 +162,46 @@ export default function Home() {
             </div>
           </div>
         </header>
+                  <div className="space-y-2">
+            <div className="grid grid-cols-4 gap-3 text-center">
+              <div className="bg-slate-900 border border-slate-800 px-3 py-2 rounded-lg">
+                <span className="block text-xs text-slate-400">Certas</span>
+                <span className="text-lg font-bold text-emerald-400">{certas}</span>
+              </div>
+              <div className="bg-slate-900 border border-slate-800 px-3 py-2 rounded-lg">
+                <span className="block text-xs text-slate-400">Erradas</span>
+                <span className="text-lg font-bold text-rose-400">{erradas}</span>
+              </div>
+              <div className="bg-slate-900 border border-slate-800 px-3 py-2 rounded-lg">
+                <span className="block text-xs text-slate-400">Branco</span>
+                <span className="text-lg font-bold text-slate-300">{brancos}</span>
+              </div>
+              <div className="bg-amber-500/10 border border-amber-500/40 px-3 py-2 rounded-lg">
+                <span className="block text-xs text-amber-300">Líquida</span>
+                <span className="text-lg font-bold text-amber-400">{notaLiquida}</span>
+              </div>
+            </div>
+
+            {questoes.length > 0 && (
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => zerarPainel('ZERAR_RESPOSTAS')}
+                  className="text-xs px-2.5 py-1 rounded border border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-400 hover:text-amber-300 transition"
+                >
+                  Zerar Placar (Refazer)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => zerarPainel('APAGAR_TUDO')}
+                  className="text-xs px-2.5 py-1 rounded border border-rose-900/60 bg-rose-950/30 text-rose-300 hover:border-rose-500 transition"
+                >
+                  Apagar Tudo
+                </button>
+              </div>
+            )}
+          </div>
+
 
                 {/* Gráfico de Desempenho por Matéria */}
         {desempenhoPorMateria.length > 0 && (
