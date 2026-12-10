@@ -56,7 +56,6 @@ export async function POST(request: Request) {
         const modelos = [
       'gemini-3.5-flash-lite',
       'gemini-2.5-flash-lite',
-      'gemini-2.0-flash',
     ];
 
     let response = null;
